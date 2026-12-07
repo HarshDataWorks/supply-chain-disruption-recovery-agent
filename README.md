@@ -5,12 +5,12 @@
 [![Multi-LLM](https://img.shields.io/badge/Multi--LLM-5%20Providers-4F46E5)](#multi-agent-architecture--model-allocation)
 [![Slack HITL](https://img.shields.io/badge/Slack%20HITL-sendAndWait%20%2B%203x%20Cap-4A154B?logo=slack&logoColor=white)](docs/USER_GUIDE.md)
 [![Google Sheets Audit](https://img.shields.io/badge/Audit%20Log-Google%20Sheets%20action__log-34A853?logo=googlesheets&logoColor=white)](docs/google_sheet_action_log_template.csv)
-[![Streamlit Workbench](https://img.shields.io/badge/Streamlit-Interactive%20Demo-FF4B4B?logo=streamlit&logoColor=white)](streamlit_app/app.py)
+[![Live Demo](https://img.shields.io/badge/Streamlit-Live%20Demo-FF4B4B?logo=streamlit&logoColor=white)](https://supply-chain-recovery-agent-hks.streamlit.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 An enterprise-inspired, human-governed **Agentic AI system** that detects supply chain disruptions in **Slack**, orchestrates **5 domain specialist AI agents** across **5 different LLM providers**, queries **12 Databricks Delta tables (`1,599` synthetic rows)** through read-only parameterized SQL sub-workflows, pauses on a **Slack `sendAndWait` approval modal**, logs every accepted and rejected plan version to **Google Sheets (`action_log`)**, and caps autonomous re-planning at **3 attempts (`$runIndex < 2`)** before escalating cleanly to human planners.
 
-> **Interactive Offline Workbench Included:** Don't have active n8n/Databricks credentials? Launch the bundled [**Streamlit Workbench**](streamlit_app/app.py) (`streamlit run streamlit_app/app.py`) to inspect all 12 CSVs, browse live Orchestrator/Specialist system prompts, and simulate the entire Slack `Approve` / `Reject` + re-plan audit loop locally.
+> **Live Interactive Workbench Included:** Open the hosted [**Streamlit Live Demo**](https://supply-chain-recovery-agent-hks.streamlit.app/) directly in your browser (no login or credentials required), or run the bundled [**Streamlit Workbench**](streamlit_app/app.py) locally (`streamlit run streamlit_app/app.py`) to inspect all 12 CSVs, browse live Orchestrator/Specialist system prompts, and simulate the entire Slack `Approve` / `Reject` + re-plan audit loop.
 
 ---
 
