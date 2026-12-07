@@ -9,4 +9,4 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Live Demo: https://agentic-ai-supply-chain-recovery-dashboard-hks.streamlit.app/
+Live Demo: https://supply-chain-recovery-agent-hks.streamlit.app/
