@@ -1,0 +1,76 @@
+{
+  "name": "Tool - Logistics Lookup",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7c144329-e7ff-4903-8146-a3091aca0679",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "warehouseId": {
+          "__rl": true,
+          "value": "YOUR_DATABRICKS_SQL_WAREHOUSE_ID",
+          "mode": "list",
+          "cachedResultName": "Serverless Starter Warehouse",
+          "cachedResultUrl": "https://YOUR_DATABRICKS_WORKSPACE_URL/sql/warehouses/YOUR_DATABRICKS_SQL_WAREHOUSE_ID"
+        },
+        "query": "SELECT transport_option_id, mode, lane, cost, eta_days, capacity_units\nFROM prp.prp_project3.transport_options\nORDER BY lane, eta_days"
+      },
+      "type": "n8n-nodes-base.databricks",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "fe89ce1f-0420-47f9-b598-4936c80dab47",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "databricksApi": {
+          "id": "YOUR_DATABRICKS_CREDENTIAL_ID",
+          "name": "Databricks account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "37057274-405d-4f58-b598-4936c80dab47",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_LOGISTICS_TOOL_WORKFLOW_ID",
+  "tags": []
+}

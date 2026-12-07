@@ -1,0 +1,82 @@
+{
+  "name": "Tool - Inventory Lookup",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "component_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "273a48f3-af30-46d9-8d03-300980c1bbdb",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "warehouseId": {
+          "__rl": true,
+          "value": "YOUR_DATABRICKS_SQL_WAREHOUSE_ID",
+          "mode": "list",
+          "cachedResultName": "Serverless Starter Warehouse",
+          "cachedResultUrl": "https://YOUR_DATABRICKS_WORKSPACE_URL/sql/warehouses/YOUR_DATABRICKS_SQL_WAREHOUSE_ID"
+        },
+        "query": "=SELECT component_id, warehouse_location, on_hand_qty, safety_stock_qty, reserved_qty,\n       (on_hand_qty - safety_stock_qty - reserved_qty) AS available_to_promise\nFROM prp.prp_project3.inventory\nWHERE component_id = '{{ String($json.component_id || '').toUpperCase().replace(/[^A-Z0-9-]/g, '') }}'"
+      },
+      "type": "n8n-nodes-base.databricks",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "31c2127e-2e98-430f-833d-70238aef390d",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "databricksApi": {
+          "id": "YOUR_DATABRICKS_CREDENTIAL_ID",
+          "name": "Databricks account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8328613c-9923-4501-af66-9a5595cc84cc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_INVENTORY_TOOL_WORKFLOW_ID",
+  "tags": []
+}

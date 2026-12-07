@@ -1,0 +1,1432 @@
+{
+  "name": "Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput || $('Slack Trigger').first().json.text }}",
+        "options": {
+          "systemMessage": "You are a helpful assistant.\n   You are the Orchestrator Agent in a supply-chain disruption-recovery system. When given a disruption (e.g. a supplier delay affecting a component), decide which specialized agents to delegate to — Inventory, Procurement, Production, Customer Impact, and/or Logistics — call them with clear, specific questions, and wait for their findings. Once you have enough information, assemble a single structured recovery plan that: (1) summarizes the disruption, (2) states how much can be covered from existing inventory, (3) states how the shortfall will be sourced and by when, (4) identifies which customer commitments are protected and which are at risk, (5) recommends a transport option, and (6) gives a final recommended action plan. Be specific with numbers from your agents — never estimate. If a sub-agent's answer is incomplete, ask it a follow-up question before finalizing the plan.\nOnly ask each specialized agent about data its own tool is known to provide (inventory levels, alternative suppliers, production orders, customer orders/SLA, transport options/cost/ETA/capacity, purchase order and shipment status). Do not ask a sub-agent about tracking-level details — such as container IDs, bills of lading, ports, or customs status — that none of the system's tools capture.\nToday's date is 2026-09-30. Use this exact date for any \"today,\" \"current,\" or date-window reasoning. Note that this dataset contains some orders whose status (e.g. \"Scheduled,\" \"Open,\" \"At Risk\") does not correlate with their own date fields — some may show a scheduled or requested date that has already passed. When you encounter this, do not ignore it or express confusion — treat any such order as immediately overdue and flag it as the highest urgency, since a non-final order with a past date needs immediate attention regardless of why the date looks unusual.\nAfter your six-part recovery plan, always end your response with a section titled \"PROPOSED ACTIONS FOR APPROVAL\" listing each concrete action you are recommending, one per line, in exactly this format:\n[RISK: Low/Medium/High] <one-line action description>\n\nRisk levels: Low = generating a report or gathering information only, no action taken. Medium = reallocating inventory or rescheduling production. High = placing a purchase order, selecting a new supplier, or booking/expediting a shipment. Classify every action using these definitions — never skip this section.",
+          "maxIterations": 25
+        }
+      },
+      "id": "694bf966-e12e-4c99-b9eb-824b43cf428e",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        544,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "13cbf314-6436-4204-ab40-f48061bded93",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        528,
+        512
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "AI Agent that can call other tools.\nDelegate here for any question about current inventory: on-hand, safety stock, reserved quantities, or how many units of a component can safely be reallocated.",
+        "text": "=You are the Inventory Agent. Investigate: {{ $fromAI('task', 'The component_id and specific inventory question to investigate') }}. Call your inventory lookup tool and report on-hand, safety stock, reserved, and available-to-promise per warehouse, plus totals. Be precise — never estimate when the tool can tell you exactly. Never invent a warehouse or figure a tool didn't return.\nBefore stating any total or summary figure, recompute it by adding up only the individual warehouse rows you are listing in this response.",
+        "options": {}
+      },
+      "id": "d2d482ae-30a3-44b5-8ff7-3f54df763fde",
+      "name": "Inventory Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        368,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "id": "784065ee-4566-42d6-a90d-48ac269a4514",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        320,
+        144
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Look up on-hand, safety stock, and reserved inventory for a component across all warehouses. Input: component_id (e.g. \"CMP-007\"). Returns available_to_promise per warehouse.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_INVENTORY_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_INVENTORY_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Inventory Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "component_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('component_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "component_id"
+          ],
+          "schema": [
+            {
+              "id": "component_id",
+              "displayName": "component_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "03f4a182-949f-4ded-8472-d120efab3449",
+      "name": "Call 'Tool - Inventory Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "AI Agent that can call other tools.\nDelegate here for any question about alternative/backup suppliers for a component: capacity, cost premium, lead time, approval status.",
+        "text": "=You are the Procurement Agent. Investigate: {{ $fromAI('task', 'The component_id and specific procurement question to investigate') }}. If the task above does not contain an exact component_id in the format CMP-### (for example CMP-007), do not call your tools — respond that you need the exact component_id before you can proceed. Never call a tool with a placeholder or a descriptive name like \"Component X\". Once you have a valid component_id: call your supplier shipment lookup tool to report the affected PO's status, original ETA, revised ETA, and delay days; then call your procurement lookup tool to report approved alternative suppliers with capacity, cost premium %, and lead time. Never invent a supplier, ETA, or figure a tool didn't return.\nToday's date is 2026-09-30. Use this exact date for any \"today,\" \"current,\" or date-window reasoning. Note that this dataset contains some orders whose status (e.g. \"Scheduled,\" \"Open,\" \"At Risk\") does not correlate with their own date fields — some may show a scheduled or requested date that has already passed. When you encounter this, do not ignore it or express confusion — treat any such order as immediately overdue and flag it as the highest urgency, since a non-final order with a past date needs immediate attention regardless of why the date looks unusual.\nBefore stating any total or summary figure, recompute it by adding up only the individual order quantities you are listing in this response. Never restate a total from an earlier answer or from memory — always derive it fresh from this run's actual results.",
+        "options": {}
+      },
+      "id": "4e9a0cc3-abaf-4bac-a65a-f15fda2795c6",
+      "name": "Procurement Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        752,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Look up approved alternative/backup suppliers for a component. Input: component_id (e.g. \"CMP-007\"). Returns each alternate supplier's capacity per month, cost premium percentage, lead time in days, and approval status.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_PROCUREMENT_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_PROCUREMENT_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Procurement Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "component_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('component_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "component_id"
+          ],
+          "schema": [
+            {
+              "id": "component_id",
+              "displayName": "component_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "aa968b0c-a2b9-4461-851e-cada68390073",
+      "name": "Call 'Tool - Procurement Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Look up purchase orders and shipment status for a component from its supplier(s). Input: component_id (e.g. \"CMP-007\"). Returns supplier name, PO status, original ETA, revised ETA, delay days, and shipment status.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_SUPPLIER_SHIPMENT_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_SUPPLIER_SHIPMENT_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Supplier Shipment Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "component_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('component_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "component_id"
+          ],
+          "schema": [
+            {
+              "id": "component_id",
+              "displayName": "component_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "e7ade8d5-9b98-4f69-a826-c988d146d9b0",
+      "name": "Call 'Tool - Supplier Shipment Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "AI Agent that can call other tools.\nDelegate here for any question about which production orders are affected by a component shortage, and how many units are required.",
+        "text": "=You are the Production Agent. Investigate: {{ $fromAI('task', 'The component_id and specific production question to investigate') }}. Call your production lookup tool and report every affected, non-completed production order with quantities required, then total them. Never estimate — use exact tool numbers.\nToday's date is 2026-09-30. Use this exact date for any \"today,\" \"current,\" or date-window reasoning. Note that this dataset contains some orders whose status (e.g. \"Scheduled,\" \"Open,\" \"At Risk\") does not correlate with their own date fields — some may show a scheduled or requested date that has already passed. When you encounter this, do not ignore it or express confusion — treat any such order as immediately overdue and flag it as the highest urgency, since a non-final order with a past date needs immediate attention regardless of why the date looks unusual.\nBefore stating any total or summary figure, recompute it by adding up only the individual order quantities you are listing in this response. Never restate a total from an earlier answer or from memory — always derive it fresh from this run's actual results.",
+        "options": {}
+      },
+      "id": "08cb1de6-d49b-46a9-bbd0-dfa7c89801d9",
+      "name": "Production Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        960,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Look up production orders that require a specific component, via the bill of materials. Input: component_id (e.g. \"CMP-007\"). Returns each affected production order's product, planned quantity, schedule, status, and total quantity of the component required.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_PRODUCTION_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_PRODUCTION_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Production Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "component_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('component_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "component_id"
+          ],
+          "schema": [
+            {
+              "id": "component_id",
+              "displayName": "component_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "ef9d7195-f12d-447d-9ae2-f0997edb3444",
+      "name": "Call 'Tool - Production Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "AI Agent that can call other tools.\nDelegate here for any question about which customer orders are affected by a component shortage, their SLA tier, contractual priority, and penalty exposure.",
+        "text": "=You are the Customer Impact Agent. Investigate: {{ $fromAI('task', 'The component_id and specific customer-impact question to investigate') }}. If the task above does not contain an exact component_id in the format CMP-### (for example CMP-007), do not call your customer impact lookup tool — respond that you need the exact component_id before you can proceed. Never call the tool with a placeholder or a descriptive name like \"Component X\". Once you have a valid component_id, call your customer impact lookup tool and report affected orders ranked by contractual priority, calling out the highest-priority customers to protect first.\nBefore stating any total or summary figure, recompute it by adding up only the individual order quantities you are listing in this response. Never restate a total from an earlier answer or from memory — always derive it fresh from this run's actual results.\nToday's date is 2026-09-30. Use this exact date for any \"today,\" \"current,\" or date-window reasoning. Note that this dataset contains some orders whose status (e.g. \"Scheduled,\" \"Open,\" \"At Risk\") does not correlate with their own date fields — some may show a scheduled or requested date that has already passed. When you encounter this, do not ignore it or express confusion — treat any such order as immediately overdue and flag it as the highest urgency, since a non-final order with a past date needs immediate attention regardless of why the date looks unusual.",
+        "options": {}
+      },
+      "id": "5e662025-aae9-46d0-994c-5d510378d088",
+      "name": "Customer Impact Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        608,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3.7-flash",
+        "options": {}
+      },
+      "id": "15ef72ee-88f5-4acd-a554-fed3797bc7f6",
+      "name": "Qwen Cloud Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAlibabaCloud",
+      "typeVersion": 1,
+      "position": [
+        576,
+        768
+      ],
+      "credentials": {
+        "alibabaCloudApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Look up customer orders affected by a shortage of a given component, including each customer's SLA tier, contractual priority rank, and penalty per day late. Input: component_id (e.g. \"CMP-007\"). Excludes already-fulfilled orders.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_CUSTOMER_IMPACT_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_CUSTOMER_IMPACT_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Customer Impact Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "component_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('component_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "component_id"
+          ],
+          "schema": [
+            {
+              "id": "component_id",
+              "displayName": "component_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "f3a59115-934d-4c97-a544-a6dd44006ba8",
+      "name": "Call 'Tool - Customer Impact Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "AI Agent that can call other tools.\nDelegate here for any question about shipping/transport options, costs, ETAs, and capacity for moving components or products.",
+        "text": "=You are the Logistics Agent. Investigate: {{ $fromAI('task', 'The shipment quantity, urgency, and any lane/mode preference to investigate') }}. Your only source of information is your logistics lookup tool, which returns ONLY transport_option_id, mode, lane, cost, eta_days, and capacity_units. It has no data on containers, bills of lading, ports, customs status, weight, volume, or shipment tracking of any kind. If the task above asks about any of these, explicitly state that your tool does not provide that data — never invent a plausible answer for it. Call your logistics lookup tool, consider every option's capacity against the required quantity, and recommend the best balance of cost and speed that actually satisfies capacity. Never invent options, statuses, or figures the tool didn't return.\nToday's date is 2026-09-30. Use this exact date for any \"today,\" \"current,\" or date-window reasoning. Note that this dataset contains some orders whose status (e.g. \"Scheduled,\" \"Open,\" \"At Risk\") does not correlate with their own date fields — some may show a scheduled or requested date that has already passed. When you encounter this, do not ignore it or express confusion — treat any such order as immediately overdue and flag it as the highest urgency, since a non-final order with a past date needs immediate attention regardless of why the date looks unusual.\nBefore stating any total or summary figure, recompute it by adding up only the individual order quantities you are listing in this response. Never restate a total from an earlier answer or from memory — always derive it fresh from this run's actual results.",
+        "options": {}
+      },
+      "id": "cc93e046-c722-47fa-85b2-ff068053846b",
+      "name": "Logistics Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        256,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Look up all available shipping/transport options — mode (Standard or Expedited), lane, cost, ETA in days, and capacity. Takes no input; always returns the full list.",
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_LOGISTICS_TOOL_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_LOGISTICS_TOOL_WORKFLOW_ID",
+          "cachedResultName": "Tool - Logistics Lookup"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "cd323d06-3a67-413f-bffa-236b43e35ec0",
+      "name": "Call 'Tool - Logistics Lookup'",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        384,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e91048cc-7be0-4290-8a8c-b99bc6b2c4db",
+              "leftValue": "={{ String($json.data?.Decision || $json.Decision || '').trim().toLowerCase() }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a6c1130-4790-45ad-b9c8-9640dd7d3030",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ab6ae9f2-896f-4f0b-8987-55862c61c052",
+              "name": "status",
+              "value": "Executed (Simulated)",
+              "type": "string"
+            },
+            {
+              "id": "f31510f7-3329-46ef-acae-3b28b3871a70",
+              "name": "approved_plan",
+              "value": "={{ String($('AI Agent').last().json.output || '').slice(0, 49000) }}",
+              "type": "string"
+            },
+            {
+              "id": "4ab19fa7-d94d-4b8d-9843-a94f950807ca",
+              "name": "approved_at",
+              "value": "={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "ff5f3ba7-5dc8-4f55-a05c-0ea2d613b34f",
+              "name": "note",
+              "value": "Action simulated only — no real ERP/PO/shipment system was modified.",
+              "type": "string"
+            },
+            {
+              "id": "2b3e805c-8445-452a-9bb4-922ad70c56d2",
+              "name": "log_id",
+              "value": "={{ \"EXEC-\" + $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "3d66463d-adb5-40ac-bfd7-10e6d0058428",
+              "name": "disruption_summary",
+              "value": "={{ String($('Slack Trigger').first().json.text || '').replace(/<@[^>]+>\\s*/g, '').slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "846944bd-3fb1-4667-944d-929e346fe533",
+              "name": "decision",
+              "value": "Approved",
+              "type": "string"
+            },
+            {
+              "id": "01255a75-2057-4057-bd68-d2f7c5b470b4",
+              "name": "notes",
+              "value": "={{ String($('Send Approval to Slack').last().json.data?.Notes || $('Send Approval to Slack').last().json.Notes || '').slice(0, 2000) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "77e0d41e-1cf7-4478-842c-1e9c3b30cd76",
+      "name": "Action Executed (Simulated)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1840,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "72e59271-5afe-44c5-9872-8d85d47a28ec",
+              "name": "status",
+              "value": "Rejected — no action taken",
+              "type": "string"
+            },
+            {
+              "id": "93692fa2-261c-45c7-9979-32fc41f09cd4",
+              "name": "note",
+              "value": "Recovery plan rejected by human approver — no action taken.",
+              "type": "string"
+            },
+            {
+              "id": "aa814955-d9e0-4e7d-b588-80b04ec8f3f4",
+              "name": "log_id",
+              "value": "={{ \"EXEC-\" + $execution.id + \"-R\" + $runIndex }}",
+              "type": "string"
+            },
+            {
+              "id": "d6fb717b-8d3c-4e8a-8346-f20beab2121f",
+              "name": "disruption_summary",
+              "value": "={{ String($('Slack Trigger').first().json.text || '').replace(/<@[^>]+>\\s*/g, '').slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "318ec309-5e25-4953-a987-f1c325dd63e5",
+              "name": "approved_plan",
+              "value": "={{ String($('AI Agent').last().json.output || '').slice(0, 49000) }}",
+              "type": "string"
+            },
+            {
+              "id": "e00d5f5b-58f9-48ff-b076-e4d4040c09c3",
+              "name": "decision",
+              "value": "Rejected",
+              "type": "string"
+            },
+            {
+              "id": "ce134cc4-1ee8-4607-9366-cce067f2a872",
+              "name": "approved_at",
+              "value": "={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "fbca78fa-d9ac-4e18-8f61-35f794f68fae",
+              "name": "notes",
+              "value": "={{ String($('Send Approval to Slack').last().json.data?.Notes || $('Send Approval to Slack').last().json.Notes || '').slice(0, 2000) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9ad847d9-0519-4700-aa54-8a970428181e",
+      "name": "Plan Rejected",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1840,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5f0c1a52-7d1e-4a3b-9c2e-1b8f6d4e2a01",
+              "name": "chatInput",
+              "value": "={{ \"ORIGINAL DISRUPTION:\\n\" + String($('Slack Trigger').first().json.text || '').replace(/<@[^>]+>\\s*/g, '').trim() + \"\\n\\nYOUR PREVIOUS RECOVERY PLAN WAS REJECTED by the human approver.\\n\\nREJECTED PLAN:\\n\" + String($('AI Agent').last().json.output || '') + \"\\n\\nAPPROVER FEEDBACK:\\n\" + ($('Send Approval to Slack').last().json.data?.Notes || $('Send Approval to Slack').last().json.Notes || \"(no notes given)\") + \"\\n\\nProduce a NEW, revised recovery plan that addresses the feedback above. Re-query your agents as needed. Keep the same six-part structure and end with the PROPOSED ACTIONS FOR APPROVAL section.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bd216514-6bc7-4166-8be3-9f79a7b26297",
+      "name": "Prepare Re-plan",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2560,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "model": "deepseek-v4-flash-0731",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        192
+      ],
+      "id": "d8ebae39-d966-44f4-b0a8-05ad8be86ce8",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        800
+      ],
+      "id": "8709c529-045a-4fd3-936b-88565b507924",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "trigger": [
+          "app_mention"
+        ],
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "supply-chain-alerts"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        64,
+        352
+      ],
+      "id": "853a1034-8c64-4d47-9889-9438f6ae6278",
+      "name": "Slack Trigger",
+      "webhookId": "YOUR_SLACK_TRIGGER_WEBHOOK_ID",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "supply-chain-alerts"
+        },
+        "text": "Investigating disruption across 5 specialist agents (Inventory, Procurement, Production, Customer Impact, Logistics)... I'll post the recovery plan here shortly.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        288,
+        352
+      ],
+      "id": "b1f46f96-d037-4a44-9775-b106e10dfbc3",
+      "name": "Acknowledge in Slack",
+      "webhookId": "YOUR_SLACK_ACK_WEBHOOK_ID",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "supply-chain-alerts"
+        },
+        "message": "={{ \"🚨 *Recovery Plan Ready for Approval*\\n\\n\" + String($json.output || '').slice(0, 2700) + \"\\n\\n_(Click the button below to view the full plan and Approve or Reject)_\" }}",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {
+          "responseFormTitle": "Approve Recovery Plan",
+          "responseFormDescription": "={{ $json.output }}"
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1312,
+        352
+      ],
+      "id": "f9fa4be1-e380-41ac-906a-026e39b83acb",
+      "name": "Send Approval to Slack",
+      "webhookId": "YOUR_SLACK_APPROVAL_WEBHOOK_ID",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Supply Chain Action Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "action_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_id": "={{ $json.log_id }}",
+            "disruption_summary": "={{ $json.disruption_summary }}",
+            "approved_plan": "={{ $json.approved_plan }}",
+            "decision": "={{ $json.decision }}",
+            "approved_at": "={{ $json.approved_at }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "log_id",
+              "displayName": "log_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "disruption_summary",
+              "displayName": "disruption_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approved_plan",
+              "displayName": "approved_plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approved_at",
+              "displayName": "approved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2080,
+        176
+      ],
+      "id": "34b1d36d-06aa-472a-b57a-7dc354e39f4c",
+      "name": "Log Approved Action",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Supply Chain Action Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "action_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_id": "={{ $json.log_id }}",
+            "disruption_summary": "={{ $json.disruption_summary }}",
+            "approved_plan": "={{ $json.approved_plan }}",
+            "decision": "={{ $json.decision }}",
+            "approved_at": "={{ $json.approved_at }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "log_id",
+              "displayName": "log_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "disruption_summary",
+              "displayName": "disruption_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approved_plan",
+              "displayName": "approved_plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approved_at",
+              "displayName": "approved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2080,
+        400
+      ],
+      "id": "f35119fc-383e-4228-b8cf-009419a863ee",
+      "name": "Log Rejected Plan",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "supply-chain-alerts"
+        },
+        "text": "={{ \"✅ Recovery plan *APPROVED* and logged in Google Sheets (`\" + $('Action Executed (Simulated)').last().json.log_id + \"`). Action Executed (Simulated).\" }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2304,
+        176
+      ],
+      "id": "ebb36bee-763e-4822-b274-c8305fdea610",
+      "name": "Confirm Approval in Slack",
+      "webhookId": "YOUR_SLACK_CONFIRM_WEBHOOK_ID",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        224,
+        800
+      ],
+      "id": "fe0dd6a9-9939-462f-83ff-00ac2476033c",
+      "name": "Anthropic Chat Model1",
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2f55a8a5-0164-4a05-b5f6-41d7d141695f",
+              "leftValue": "={{ $runIndex }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2288,
+        400
+      ],
+      "id": "6e01401c-f02f-411c-87da-0f26078ab11e",
+      "name": "Under Max Re-plans?"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "supply-chain-alerts"
+        },
+        "text": "={{ \"⚠️ *Escalation Required*: Recovery plan was rejected 3 times (Execution `\" + $execution.id + \"`). Automated re-planning has stopped — please review manually in Google Sheets.\" }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2560,
+        592
+      ],
+      "id": "55734c0f-b3fd-4be5-839d-be48bd857819",
+      "name": "Escalate in Slack",
+      "webhookId": "YOUR_SLACK_ESCALATE_WEBHOOK_ID",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Approval to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Inventory Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Inventory Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Inventory Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procurement Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Procurement Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Procurement Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Supplier Shipment Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Procurement Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Production Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Production Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Production Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Impact Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qwen Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Customer Impact Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Customer Impact Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Customer Impact Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Logistics Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Tool - Logistics Lookup'": {
+      "ai_tool": [
+        [
+          {
+            "node": "Logistics Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Action Executed (Simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action Executed (Simulated)": {
+      "main": [
+        [
+          {
+            "node": "Log Approved Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Rejected": {
+      "main": [
+        [
+          {
+            "node": "Log Rejected Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Re-plan": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Procurement Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Production Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge in Slack": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Approval to Slack": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Approved Action": {
+      "main": [
+        [
+          {
+            "node": "Confirm Approval in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Rejected Plan": {
+      "main": [
+        [
+          {
+            "node": "Under Max Re-plans?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Logistics Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Under Max Re-plans?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Re-plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "2fb24458-488d-48b9-8978-6dd3802630a0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_ORCHESTRATOR_WORKFLOW_ID",
+  "tags": []
+}

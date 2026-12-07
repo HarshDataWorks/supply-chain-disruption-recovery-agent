@@ -1,0 +1,82 @@
+{
+  "name": "Tool - Production Lookup",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "component_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "35f44ed5-7da5-4c77-9c76-0025ba2a0647",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "warehouseId": {
+          "__rl": true,
+          "value": "YOUR_DATABRICKS_SQL_WAREHOUSE_ID",
+          "mode": "list",
+          "cachedResultName": "Serverless Starter Warehouse",
+          "cachedResultUrl": "https://YOUR_DATABRICKS_WORKSPACE_URL/sql/warehouses/YOUR_DATABRICKS_SQL_WAREHOUSE_ID"
+        },
+        "query": "=SELECT po.production_order_id, po.product_id, pr.product_name, po.qty_planned,\n       po.scheduled_start_date, po.scheduled_completion_date, po.status,\n       b.qty_required_per_unit,\n       (po.qty_planned * b.qty_required_per_unit) AS component_qty_required\nFROM prp.prp_project3.production_orders po\nJOIN prp.prp_project3.bom b ON po.product_id = b.parent_product_id\nJOIN prp.prp_project3.products pr ON po.product_id = pr.product_id\nWHERE b.component_id = '{{ String($json.component_id || '').toUpperCase().replace(/[^A-Z0-9-]/g, '') }}'\n  AND po.status <> 'Completed'\nORDER BY po.scheduled_start_date"
+      },
+      "type": "n8n-nodes-base.databricks",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e7832411-bc4b-4496-8052-61ef6d8ecb15",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "databricksApi": {
+          "id": "YOUR_DATABRICKS_CREDENTIAL_ID",
+          "name": "Databricks account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "eb611aaf-c502-45d8-bf4c-d5c4a5c0ecd8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_PRODUCTION_TOOL_WORKFLOW_ID",
+  "tags": []
+}

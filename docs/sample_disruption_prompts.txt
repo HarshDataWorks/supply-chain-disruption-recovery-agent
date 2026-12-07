@@ -1,0 +1,13 @@
+# Sample Disruption Prompts (for Slack `#supply-chain-alerts` & Streamlit Console)
+
+1. Flagship seeded scenario (with component ID):
+@bot Suntech delayed PO-00301 for CMP-007 (500 units) by 8 days. Investigate the full impact and propose a recovery plan.
+
+2. Shipment & alternate supplier check:
+@bot Component CMP-007 — what's the status of the delayed shipment, and what are our alternative supplier options?
+
+3. Warehouse incident (component CMP-012):
+@bot A warehouse fire has destroyed 200 units of CMP-012 at the Chennai DC. Assess production and customer SLA impact and propose a recovery plan.
+
+4. Extended supplier delay:
+@bot Supplier Suntech delayed CMP-007 by 14 days affecting 500 units. Build a recovery plan that minimizes Platinum customer SLA penalties.

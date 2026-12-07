@@ -1,0 +1,82 @@
+{
+  "name": "Tool - Customer Impact Lookup",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "component_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "64f00167-5e3a-4577-90b1-44bf43e4fcdd",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "warehouseId": {
+          "__rl": true,
+          "value": "YOUR_DATABRICKS_SQL_WAREHOUSE_ID",
+          "mode": "list",
+          "cachedResultName": "Serverless Starter Warehouse",
+          "cachedResultUrl": "https://YOUR_DATABRICKS_WORKSPACE_URL/sql/warehouses/YOUR_DATABRICKS_SQL_WAREHOUSE_ID"
+        },
+        "query": "=SELECT co.customer_order_id, cs.customer_id, cs.customer_name, cs.sla_tier,\n       cs.contractual_priority_rank, cs.penalty_per_day_late,\n       co.product_id, pr.product_name, co.qty_ordered,\n       co.order_date, co.requested_delivery_date, co.status\nFROM prp.prp_project3.customer_orders co\nJOIN prp.prp_project3.customer_sla cs ON co.customer_id = cs.customer_id\nJOIN prp.prp_project3.products pr ON co.product_id = pr.product_id\nWHERE co.product_id IN (\n    SELECT parent_product_id FROM prp.prp_project3.bom WHERE component_id = '{{ String($json.component_id || '').toUpperCase().replace(/[^A-Z0-9-]/g, '') }}'\n)\nAND co.status <> 'Fulfilled'\nORDER BY cs.contractual_priority_rank ASC, co.requested_delivery_date ASC"
+      },
+      "type": "n8n-nodes-base.databricks",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "54b5098e-3158-4e9c-a428-0ad291b2a77a",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "databricksApi": {
+          "id": "YOUR_DATABRICKS_CREDENTIAL_ID",
+          "name": "Databricks account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c62ebd66-5372-4a62-a092-95113424b00a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_CUSTOMER_IMPACT_TOOL_WORKFLOW_ID",
+  "tags": []
+}

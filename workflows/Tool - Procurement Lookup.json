@@ -1,0 +1,82 @@
+{
+  "name": "Tool - Procurement Lookup",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "component_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "84b922cd-ba69-47fb-8cb3-a8eb3b33b770",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "warehouseId": {
+          "__rl": true,
+          "value": "YOUR_DATABRICKS_SQL_WAREHOUSE_ID",
+          "mode": "list",
+          "cachedResultName": "Serverless Starter Warehouse",
+          "cachedResultUrl": "https://YOUR_DATABRICKS_WORKSPACE_URL/sql/warehouses/YOUR_DATABRICKS_SQL_WAREHOUSE_ID"
+        },
+        "query": "=SELECT alt.alt_supplier_id, s.supplier_id, s.supplier_name, s.country,\n       alt.capacity_units_per_month, alt.cost_premium_pct, alt.lead_time_days,\n       alt.approved_status\nFROM prp.prp_project3.alternative_suppliers alt\nJOIN prp.prp_project3.suppliers s ON alt.supplier_id = s.supplier_id\nWHERE alt.component_id = '{{ String($json.component_id || '').toUpperCase().replace(/[^A-Z0-9-]/g, '') }}'"
+      },
+      "type": "n8n-nodes-base.databricks",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5fc43219-0c90-4f30-86fd-80143d2ea104",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "databricksApi": {
+          "id": "YOUR_DATABRICKS_CREDENTIAL_ID",
+          "name": "Databricks account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9db413e0-9430-46a1-a778-ae56dc9d1e17",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_PROCUREMENT_TOOL_WORKFLOW_ID",
+  "tags": []
+}
